@@ -46,11 +46,27 @@ st.markdown(
     """
 <style>
     .block-container {padding-top: 1.2rem; padding-bottom: 1.2rem;}
+    html, body, [class*="css"]  {font-size: 14px;}
     .stMetric {
         background: linear-gradient(180deg, rgba(59,130,246,0.08) 0%, rgba(37,99,235,0.03) 100%);
         border: 1px solid rgba(148,163,184,0.25);
         border-radius: 12px;
         padding: 0.6rem 0.8rem;
+    }
+    [data-testid="stMetricLabel"] p {
+        font-size: 0.88rem !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+    }
+    [data-testid="stMetricValue"] {
+        font-size: 1.45rem !important;
+    }
+    [data-testid="stSidebar"] label p,
+    [data-testid="stSidebar"] .stMarkdown p,
+    [data-testid="stSidebar"] .stCaption {
+        font-size: 0.86rem !important;
+        line-height: 1.25;
     }
     .section-card {
         border: 1px solid rgba(148,163,184,0.25);
@@ -65,6 +81,10 @@ st.markdown(
         padding: 0.7rem 0.8rem;
         background: rgba(30,41,59,0.04);
         margin: 0.2rem 0 0.8rem 0;
+    }
+    button[data-baseweb="tab"] p {
+        font-size: 0.92rem !important;
+        white-space: normal !important;
     }
 </style>
 """,
