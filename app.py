@@ -37,7 +37,7 @@ except ModuleNotFoundError as e:
     )
     st.stop()
 
-st.title("아파트 단지 스마트홈·IoT 보안·개인정보 리스크 시뮬레이터")
+st.markdown('<h1 class="app-title">아파트 단지 스마트홈·IoT 보안·개인정보 리스크 시뮬레이터</h1>', unsafe_allow_html=True)
 st.caption(
     "리스크관리대회 자료의 PHASE(데이터·AI·보험료·지급) 구조를 반영한 출시 전 언더라이팅·요율 검증용 도구입니다. "
     "실제 사업용 모델이 아니라 의사결정·발표용 시뮬레이션입니다."
@@ -48,6 +48,13 @@ st.markdown(
     .block-container {padding-top: 1.2rem; padding-bottom: 1.2rem;}
     html, body, [class*="css"]  {font-size: 14px;}
     h1 {font-size: 1.72rem !important; line-height: 1.25 !important;}
+    .app-title {
+        margin: 0.1rem 0 0.4rem 0.35rem !important;
+        padding-left: 0.35rem;
+        overflow: visible !important;
+        white-space: normal !important;
+        text-wrap: balance;
+    }
     h2, h3 {line-height: 1.3 !important;}
     .stMetric {
         background: linear-gradient(180deg, rgba(59,130,246,0.08) 0%, rgba(37,99,235,0.03) 100%);
@@ -181,6 +188,19 @@ with st.sidebar:
     n_mc = st.number_input("Monte Carlo 반복 수", min_value=2000, max_value=50000, value=10000, step=1000)
     target_lr = st.slider("목표 손해율", min_value=0.35, max_value=0.85, value=0.60)
 
+    st.markdown('<div class="sidebar-card"><b>4. 매년 갱신 설정</b><br><span style="font-size:0.86rem;">경험요율 + 신뢰도 이론 반영</span></div>', unsafe_allow_html=True)
+    apply_renewal = st.checkbox("매년 갱신 보험료 반영", value=True)
+    years_operated = st.number_input("운영 연수(년)", min_value=0, max_value=50, value=3, step=1)
+    last_year_claim_count = st.number_input("전년도 사고 건수", min_value=0, max_value=20, value=0, step=1)
+    portfolio_ale_million = st.number_input(
+        "전체 평균 ALE (백만원/년)",
+        min_value=1.0,
+        max_value=50000.0,
+        value=3000.0,
+        step=100.0,
+    )
+    credibility_k = st.number_input("신뢰도 K 계수", min_value=1, max_value=30, value=7, step=1)
+
 inp = RiskInput(
     net,
     int(incidents),
@@ -224,6 +244,21 @@ prem_ale = premium_from_ale(
     target_loss_ratio=target_lr,
     discount_factors=discounts,
 )
+
+# 매년 갱신: 경험요율 + 신뢰도 이론
+claim_adj = 0.35 if int(last_year_claim_count) >= 2 else (0.20 if int(last_year_claim_count) == 1 else -0.10)
+z = float(years_operated) / float(years_operated + credibility_k)
+portfolio_ale = float(portfolio_ale_million) * 1_000_000.0
+renewal_ale = z * float(mc["ale_mean"]) + (1.0 - z) * portfolio_ale
+renewal_prem = premium_from_ale(
+    renewal_ale,
+    inp.households,
+    target_loss_ratio=target_lr,
+    discount_factors=discounts,
+)
+renewal_prem_yearly = float(renewal_prem["pure_premium_complex_yearly"]) * (1.0 + claim_adj)
+renewal_per_h_year = renewal_prem_yearly / max(1, int(inp.households))
+renewal_per_h_month = renewal_per_h_year / 12.0
 col1, col2, col3, col4 = st.columns(4)
 col1.metric("취약점 점수 (0~100)", f"{res['score']}")
 col2.metric("리스크 등급", res["grade_label"])
@@ -276,14 +311,19 @@ with tab_b:
     st.markdown('<div class="section-card">Monte Carlo 결과로 손실 분포와 순보험료를 확인합니다.</div>', unsafe_allow_html=True)
     st.subheader("연간 손실 분포 (Monte Carlo)")
     s = mc["series"]
+    show_nonzero_only = st.toggle("침해 발생 케이스만 보기 (0 손실 제외)", value=True)
+    use_log_y = st.toggle("Y축 로그 스케일", value=False)
+    hist_data = s[s > 0] if show_nonzero_only else s
+    if hist_data.empty:
+        hist_data = s
     fig_hist = px.histogram(
-        s / 1_000_000,
+        hist_data / 1_000_000,
         nbins=60,
         labels={"value": "연간 손실 (백만원)"},
         color_discrete_sequence=PLOTLY_PALETTE,
     )
     fig_hist.update_traces(marker_color=PLOTLY_PALETTE[1], opacity=0.85)
-    fig_hist.update_layout(showlegend=False)
+    fig_hist.update_layout(showlegend=False, yaxis_type="log" if use_log_y else "linear")
     st.plotly_chart(fig_hist, width="stretch")
 
     c3, c4, c5 = st.columns(3)
@@ -292,11 +332,22 @@ with tab_b:
     c5.metric("PML (99분위)", f"{mc['pml_99']/1_000_000:,.1f}백만원")
 
     st.subheader("순보험료 역산 (ALE ÷ 목표손해율 × 팩터)")
-    st.write(
-        f"단지 연 순보험료: **{prem_ale['pure_premium_complex_yearly']/1_000_000:,.2f}백만원/년**, "
-        f"세대당 **{prem_ale['pure_premium_per_household_yearly']:,.0f}원/년** "
-        f"(월 **{prem_ale['pure_premium_per_household_monthly']:,.0f}원/세대**)"
-    )
+    if apply_renewal:
+        st.write(
+            f"최초 가입 기준 순보험료: **{prem_ale['pure_premium_complex_yearly']/1_000_000:,.2f}백만원/년**\n\n"
+            f"매년 갱신 반영 보험료: **{renewal_prem_yearly/1_000_000:,.2f}백만원/년**, "
+            f"세대당 **{renewal_per_h_year:,.0f}원/년** (월 **{renewal_per_h_month:,.0f}원/세대**)"
+        )
+        st.caption(
+            f"갱신 산식: Z={z:.2f}, 전년도 사고건수 조정률={claim_adj*100:+.0f}%, "
+            f"갱신 ALE={renewal_ale/1_000_000:,.1f}백만원/년"
+        )
+    else:
+        st.write(
+            f"단지 연 순보험료: **{prem_ale['pure_premium_complex_yearly']/1_000_000:,.2f}백만원/년**, "
+            f"세대당 **{prem_ale['pure_premium_per_household_yearly']:,.0f}원/년** "
+            f"(월 **{prem_ale['pure_premium_per_household_monthly']:,.0f}원/세대**)"
+        )
 
     # 간단 퍼센타일 곡선
     qs = [0.5, 0.75, 0.9, 0.95, 0.99]
