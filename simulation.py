@@ -16,12 +16,12 @@ class LossModelParams:
     """단지 연간 총손실(원) 분포 파라미터 — 위험도 점수에 연동."""
 
     # 침해 발생 시 유형 확률
-    p_type_a: float = 0.45
-    p_type_b: float = 0.35
+    p_type_a: float = 0.60
+    p_type_b: float = 0.30
     # 나머지 Type C
 
     def breach_probability(self, risk_score_0_100: float, control_strength: float) -> float:
-        """문서 예: 취약점 65점 근처에서 연간 침해 확률 ~23% 스케일."""
+        """하위호환: 앱에서 별도 확률을 넘기지 않을 때 사용."""
         v = float(np.clip(risk_score_0_100, 0, 100)) / 100.0
         cs = float(np.clip(control_strength, 0.3, 1.0))
         base = 0.01 + 0.36 * v
@@ -38,28 +38,35 @@ def _sample_loss_one_event(
     h = max(1, int(households))
     scale = 1.0 + 0.6 * (risk_score / 100.0)
 
-    if u < 0.45:
+    if u < 0.60:
         # Type A: 영상 유출 — 세대당 위자료 분포
-        per_h = rng.lognormal(mean=np.log(180_000 * scale), sigma=0.55)
+        per_h = float(rng.uniform(300_000, 400_000) * scale)
         exposed_share = rng.beta(2.5, 8.0)
         n_exp = max(1, int(h * float(exposed_share)))
         return float(per_h * n_exp)
-    if u < 0.80:
+    if u < 0.90:
         # Type B: 기기 오작동 — 재산·신체
-        return float(rng.lognormal(mean=np.log(25_000_000 * scale), sigma=0.75))
+        per_h = float(rng.uniform(500_000, 2_000_000) * scale)
+        affected = max(1, int(h * float(rng.uniform(0.01, 0.06))))
+        return float(per_h * affected)
     # Type C: 랜섬웨어 등 복구비
-    return float(rng.lognormal(mean=np.log(45_000_000 * scale), sigma=0.65))
+    return float(rng.uniform(50_000_000, 300_000_000) * scale)
 
 
 def monte_carlo_annual_loss(
     risk_score_0_100: float,
     households: int,
     control_strength: float = 0.65,
+    breach_probability_override: float | None = None,
     n_sims: int = 10_000,
     seed: int = 42,
 ) -> dict[str, float | pd.Series]:
     rng = np.random.default_rng(seed)
-    p = LossModelParams().breach_probability(risk_score_0_100, control_strength)
+    p = (
+        float(np.clip(breach_probability_override, 0.0, 1.0))
+        if breach_probability_override is not None
+        else LossModelParams().breach_probability(risk_score_0_100, control_strength)
+    )
     totals = np.zeros(n_sims, dtype=np.float64)
     for i in range(n_sims):
         if rng.random() < p:

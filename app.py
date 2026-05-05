@@ -6,6 +6,10 @@
 """
 from __future__ import annotations
 
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
 import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
@@ -15,7 +19,8 @@ st.set_page_config(page_title="단지 스마트홈 보안보험 시뮬레이터"
 try:
     from engine import (
         RiskInput,
-        base_premium_per_household_yearly_krw,
+        fair_attack_probability,
+        load_trained_model,
         risk_score,
         validate_input,
     )
@@ -38,53 +43,97 @@ st.caption(
     "실제 사업용 모델이 아니라 의사결정·발표용 시뮬레이션입니다."
 )
 
+
+@st.cache_data
+def load_kapt_base(path: str) -> pd.DataFrame:
+    return pd.read_csv(path)
+
+
 with st.sidebar:
-    st.header("1. 단지 입력 (6개 변수)")
+    st.header("1. 단지 입력 (최종 로직)")
+    base_path = Path(__file__).resolve().parent / "data" / "kapt_base_20260501.csv"
+    selected_complex: pd.Series | None = None
+
+    if base_path.exists():
+        base_df = load_kapt_base(str(base_path))
+        labels = (
+            base_df["sido"].astype(str)
+            + " "
+            + base_df["sigungu"].astype(str)
+            + " | "
+            + base_df["apt_name"].astype(str)
+            + " ("
+            + base_df["apt_code"].astype(str)
+            + ")"
+        )
+        options = ["직접 입력"] + labels.tolist()
+        selected_label = st.selectbox("K-apt 단지 선택 (자동입력)", options=options, index=0)
+        if selected_label != "직접 입력":
+            selected_complex = base_df.iloc[options.index(selected_label) - 1]
+            st.caption("선택 단지 기준으로 세대수·준공연도·홈네트워크를 자동 반영했습니다.")
+
+    default_households = int(selected_complex["households"]) if selected_complex is not None else 600
+    default_completion_year = int(selected_complex["completion_year"]) if selected_complex is not None else 2014
+    default_home_network = (
+        str(selected_complex["home_network"])
+        if selected_complex is not None and str(selected_complex["home_network"]) in {"있음", "없음"}
+        else "있음"
+    )
+
     net = st.selectbox("망 분리 여부", ["완전", "부분", "미이행"], index=2)
     incidents = st.number_input("과거 사고 이력 (건)", min_value=0, max_value=500, value=1)
     kisa = st.selectbox("KISA 인증(월패드·게이트웨이 등)", ["미취득", "취득"])
-    households = st.number_input("세대 수", min_value=1, max_value=50000, value=600)
-    vendor = st.selectbox("월패드 제조사", ["코맥스", "코콤", "현대통신", "기타"])
-    platform = st.selectbox("플랫폼 유형", ["개방형", "폐쇄형"], index=0)
-
-    st.divider()
-    st.header("2. FAIR·통제 강도")
-    control = st.slider(
-        "보안 통제 강도 (CS, 0.3~1.0)",
-        min_value=0.30,
-        max_value=1.00,
-        value=0.55,
-        help="관리 점검, 로그 모니터링, 업데이트 정책 등을 종합한 주관적·정량 혼합 지표",
+    home_network = st.selectbox(
+        "홈네트워크 유무",
+        ["있음", "없음"],
+        index=0 if default_home_network == "있음" else 1,
     )
+    cve_score = st.slider("CVE 점수 (0~10)", min_value=0.0, max_value=10.0, value=7.5, step=0.1)
+    households = st.number_input("세대 수", min_value=1, max_value=50000, value=default_households)
+    completion_year = st.number_input(
+        "준공연도 (인프라 노후도 산정)",
+        min_value=1970,
+        max_value=datetime.now().year + 1,
+        value=default_completion_year,
+    )
+    st.caption("준공연도는 인프라 노후도 변수로 사용됩니다.")
 
     st.divider()
-    st.header("3. 보험료 할인·할증 팩터 (PHASE 3)")
+    st.header("2. 보험료 할인·할증 팩터 (PHASE 3)")
     st.markdown("해당 시 체크 (문서의 AI 실시간 갱신 팩터 예시)")
     f_kisa100 = st.checkbox("KISA 인증 기기 비율 100%에 근접", value=False)
-    f_fw = st.checkbox("펌웨어 자동업데이트 정책 운영", value=False)
+    f_infra_improved = st.checkbox("인프라 노후도 개선 조치(교체·리모델링) 완료", value=False)
     f_mssp = st.checkbox("보안 전문 업체 관리 계약", value=False)
-    f_old = st.checkbox("준공 10년 이상 노후 인프라", value=False)
     f_past = st.checkbox("과거 단지 단위 사고 이력(중대)", value=False)
     f_iot = st.checkbox("세대당 IoT 기기 50대 이상 다수", value=False)
 
     n_mc = st.number_input("Monte Carlo 반복 수", min_value=2000, max_value=50000, value=10000, step=1000)
     target_lr = st.slider("목표 손해율", min_value=0.35, max_value=0.85, value=0.60)
 
-inp = RiskInput(net, int(incidents), kisa, int(households), vendor, platform)
+inp = RiskInput(
+    net,
+    int(incidents),
+    kisa,
+    int(households),
+    int(completion_year),
+    float(cve_score),
+    home_network,
+)
 errs = validate_input(inp)
 if errs:
     st.error(" / ".join(errs))
     st.stop()
 
-res = risk_score(inp)
+res = risk_score(inp, use_ml=True)
+fair = fair_attack_probability(inp, float(res["score"]))
 discounts: list[float] = []
 if f_kisa100:
     discounts.append(-0.15)
-if f_fw:
+if f_infra_improved:
     discounts.append(-0.10)
 if f_mssp:
     discounts.append(-0.10)
-if f_old:
+if datetime.now().year - int(completion_year) >= 10:
     discounts.append(0.20)
 if f_past:
     discounts.append(0.30)
@@ -94,7 +143,7 @@ if f_iot:
 mc = monte_carlo_annual_loss(
     res["score"],
     inp.households,
-    control_strength=control,
+    breach_probability_override=fair["probability"],
     n_sims=int(n_mc),
     seed=42,
 )
@@ -104,15 +153,30 @@ prem_ale = premium_from_ale(
     target_loss_ratio=target_lr,
     discount_factors=discounts,
 )
-std_prem = base_premium_per_household_yearly_krw(res["grade"])
-
 col1, col2, col3, col4 = st.columns(4)
-col1.metric("위험도 점수 (0~100)", f"{res['score']}")
+col1.metric("취약점 점수 (0~100)", f"{res['score']}")
 col2.metric("리스크 등급", res["grade_label"])
-col3.metric("등급별 표준 요율(세대/년)", f"{std_prem:,.0f}원")
-col4.metric("모형 연간 침해확률", f"{mc['breach_prob_used']*100:.1f}%")
+col3.metric("인수 판단", res["underwriting_decision"])
+col4.metric("연간 침해확률 (FAIR)", f"{mc['breach_prob_used']*100:.2f}%")
 
-tab_a, tab_b, tab_c = st.tabs(["언더라이팅·SHAP", "ALE·보험료(MC)", "등급·인수 가이드"])
+c_tef, c_cs = st.columns(2)
+c_tef.metric("TEF", f"{fair['tef']:.4f}")
+c_cs.metric("CS", f"{fair['cs']:.2f}")
+
+if res["score_source"] == "ml":
+    conf_txt = (
+        f", 신뢰도 {res['ml_confidence']*100:.1f}%"
+        if res.get("ml_confidence") is not None
+        else ""
+    )
+    st.success(
+        f"학습 모델 추론 사용 중 (학습 건수: {res.get('ml_train_rows', 'N/A')}{conf_txt})"
+    )
+else:
+    if load_trained_model() is None:
+        st.info("학습 모델이 없어 규칙 기반 점수를 사용 중입니다. `python train_model.py`로 모델을 생성하세요.")
+
+tab_a, tab_b, tab_c = st.tabs(["취약점·SHAP", "ALE·보험료(MC)", "등급·인수 가이드"])
 
 with tab_a:
     c1, c2 = st.columns((1, 1))
@@ -122,7 +186,7 @@ with tab_a:
             {k: round(v, 2) for k, v in res["contributions"].items()},
             use_container_width=True,
         )
-        st.metric("조합·상호작용 추가 위험", f"{res['interaction']:.1f}점")
+        st.metric("규칙 기반 합산 점수", f"{res['score']:.1f}점")
     with c2:
         st.subheader("SHAP 유사 변수 중요도(%)")
         fig_shap = px.bar(
@@ -174,18 +238,15 @@ with tab_b:
 with tab_c:
     st.markdown(
         """
-| 위험도 점수 | 등급 | 표준 보험료 (3등급 30만원 기준) |
-|------------|------|----------------------------------|
-| 0~20 | 1등급 | 기준가 −20% |
-| 21~40 | 2등급 | 기준가 −10% |
-| 41~60 | 3등급 | 기준가 (약 30만원/세대/년) |
-| 61~80 | 4등급 | 기준가 +30% |
-| 81~100 | 5등급 | 기준가 +40% |
+| 등급 | 인수 여부 |
+|------|-----------|
+| 1~2등급 | 자동 인수 |
+| 3등급 | 조건부 인수 (보안 조치 요구) |
+| 4~5등급 | 거절 또는 고위험 특별 요율 |
 """
     )
     st.info(
-        "XGBoost·Isolation Forest·FAIR·지급심사 AI는 실데이터·학습 파이프라인이 필요합니다. "
-        "본 앱은 동일 입력 재현 가능한 **투명한 근사 모형**으로 등급·요율·ALE를 동시에 점검합니다."
+        "최종 로직 기준: 등급은 인수 여부 판단에 사용하며, 보험료는 ALE 기반으로만 산정합니다."
     )
 
 st.divider()

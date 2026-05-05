@@ -1,0 +1,10 @@
+doc_file,doc_section,doc_summary,code_file,code_symbol_or_location,alignment_note
+리스크관리대회 (1).docx,입력 변수 6개,"망분리·사고이력·KISA·세대수·월패드·플랫폼",app.py,sidebar RiskInput 필드,UI 입력이 engine.RiskInput과 일치
+리스크관리대회 (1).docx,SHAP 중요도 망40% 세대25% 사고20% 플랫폼10% KISA3% 제조사2%,engine.py,SHAP_TEMPLATE (36-42행),시각화 비중 근사용 템플릿
+리스크관리대회 (1).docx,등급·보험료 0~20~…~81~100,engine.py,GRADE_BANDS·base_premium_per_household_yearly_krw,3등급 30만원/세대/년 기준
+리스크관리대회 (1).docx,예시 78점 4등급 +30%,engine.py,risk_score 스케일·보정(112-113행),동일 입력 재현 목표
+리스크관리대회.docx,PHASE2 Step1 취약점 스코어,현재 앱은 결정론적 스코어로 대체,XGBoost/Isolation Forest 미구현,문서 Step1은 향후 실데이터 연동 시 확장
+리스크관리대회.docx,PHASE2 Step2 FAIR 침해확률 예시 65점→23%,simulation.py,LossModelParams.breach_probability,목표 스케일 문서 문장과 정합
+리스크관리대회.docx,PHASE2 Step3 Type A/B/C·MC 1만회,simulation.py,monte_carlo_annual_loss·_sample_loss_one_event,유형 비율·로그정규 분포는 단순화 모형
+리스크관리대회.docx,PHASE3 ALE÷목표손해율·세대당,simulation.py,premium_from_ale,할인팩터 곱연산은 app.py 사이드바 체크박스
+리스크관리대회.docx,PHASE3 할인할증 팩터 표(-15% 등),app.py,PHASE 3 체크박스 discounts 리스트,문서 퍼센트와 동일 부호로 적용

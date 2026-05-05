@@ -1,0 +1,13 @@
+이 폴더는 「리스크관리대회」 워드 2종에 나온 PHASE·입력변수·공공출처를 코드와 연결하는 근거 베이스입니다.
+
+- public_data_sources.csv : 문서에 나온 공공·개방 출처와 URL, 정합 가능한 필드
+- doc_to_code_mapping.csv : 문서 절차 ↔ 현재 저장소의 파일/심볼
+- kapt_column_template.csv : K-apt 엑셀을 받은 뒤 컬럼을 맞춰 채울 템플릿
+- user_provided_data_checklist.csv : 공공데이터만으로는 부족해 사용자가 별도로 줘야 하는 데이터
+- reference_statistics_template.csv : KISA 보고서 등 표를 숫자로 옮길 때 사용
+- kapt_base_20260501.csv : K-apt 실데이터 정규화 결과
+- complex_labels_template.csv : 단지별 라벨 학습데이터 템플릿
+- complex_labels_starter.csv : K-apt 기반 라벨링 시작 파일(라벨 공란)
+- ML_PIPELINE_README.md : 학습/추론 파이프라인 실행 방법
+
+K-apt·data.go.kr 파일은 저작권/이용조건을 확인한 뒤 data/raw/ 등에 두고 Git에는 올리지 마세요(.gitignore에 raw 추가 권장).

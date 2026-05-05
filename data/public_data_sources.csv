@@ -1,0 +1,9 @@
+source_id,source_name_ko,doc_phase,primary_url_or_portal,data_type,typical_fields_alignment,access_type,notes_ko
+SRC_KAPT,K-apt 공동주택관리정보시스템,PHASE1·문서하단,https://www.k-apt.go.kr/,엑셀/공개DB,단지명·세대수·준공연도·지역·관리방식(자치/위탁),공개_다운로드,문서: k-apt.go.kr 엑셀 다운로드. 실제 컬럼명은 배포본에 맞춰 data/kapt_column_template.csv에 매핑 표 추가 권장.
+SRC_DATAGO,공공데이터포털(data.go.kr) 연계,PHASE1,https://www.data.go.kr/,API/CSV/SHP,지역코드·단지 식별자 정규화,공개_신청일부,국토부·행안부 등 메타데이터 검색 후 각 데이터셋 이용약관 확인.
+SRC_KISA_CERT,KISA 인증·준수 제품/서비스 목록,PHASE1·입력변수,https://www.kisa.or.kr/,HTML/목록(수동 정리),KISA 인증 여부·제품 유형 → 단지 단위 집계 시 별도 매핑 테이블 필요,공개_웹,공식 목록을 CSV로 정리하거나 스크래핑 정책 준수 필요. 자동 다운로드는 정책에 따라 제한될 수 있음.
+SRC_KISA_STATS,KISA 취약점·보안 통계 보고서,PHASE1·PHASE2,https://www.kisa.or.kr/,PDF/부속 표,IoT 유형별 취약점 분포·산업 통계 → 모형 보정 prior,공개_보고서,표를 수동 추출해 data/reference_statistics.csv 형태로 옮기면 근거 강화 가능.
+SRC_MOLIT_SMARTHOME,국토교통부 스마트홈(관련) 인증·단지 정보,PHASE1·문서하단,data.go.kr에서 '스마트홈'·'국토교통부' 검색,CSV,인증 단지 목록·지역 → 취약점 스코어 보조 변수,공개_데이터셋별상이,정확한 최신 데이터셋명은 포털 검색으로 확인 후 URL 기입.
+SRC_NVD_NIST,NVD CVE 데이터 피드,PHASE1·CVE매핑,https://nvd.nist.gov/vuln/data-feeds,JSON/XML 벌크,IoT 제품·펌웨어와 CVE ID 매핑 시 사용,공개_대용량,전체 피드는 수 GB. 제품군별 서브셋만 다운로드·정규화 권장.
+SRC_GITHUB_ADVISORY,GitHub Advisory / OSV(보조),PHASE1,https://github.com/advisories,API,오픈소스 컴포넌트 취약점 교차검증,공개_API,단지 IoT 펌웨어가 오픈소스 기반일 때만 유효.
+SRC_PIPC,개인정보위 개인정보 침해 사례·심의(공개 범위),PHASE1·사고이력,https://www.pipc.go.kr/,공지/보도자료,과거 사고 이력 프록시(단지 단위 직접 매핑은 어려움),공개_부분,단지 단위 건수로 쓰려면 사용자 수집·내부 DB 필요.

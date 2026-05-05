@@ -1,0 +1,3 @@
+apt_name,households,completion_year,region_sido,region_sigungu,management_type,apt_code_optional,notes
+,,,,,자치_or_위탁,,K-apt에서 내려받은 실제 컬럼명이 다르면 이 헤더 행을 수정하거나 mapping_apt_raw_to_canonical.csv에 매핑 추가
+,,,,,,,예: 단지명→apt_name 세대수→households 준공일→completion_year

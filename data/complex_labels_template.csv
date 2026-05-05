@@ -1,0 +1,4 @@
+network_separation,incident_count,kisa_cert,households,completion_year,cve_score,home_network,risk_grade_label,notes
+미이행,2,미취득,820,2002,8.2,있음,5,고위험 예시
+부분,1,미취득,610,2010,6.4,있음,4,중고위험 예시
+완전,0,취득,320,2018,2.8,없음,2,저위험 예시
