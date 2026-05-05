@@ -42,6 +42,36 @@ st.caption(
     "리스크관리대회 자료의 PHASE(데이터·AI·보험료·지급) 구조를 반영한 출시 전 언더라이팅·요율 검증용 도구입니다. "
     "실제 사업용 모델이 아니라 의사결정·발표용 시뮬레이션입니다."
 )
+st.markdown(
+    """
+<style>
+    .block-container {padding-top: 1.2rem; padding-bottom: 1.2rem;}
+    .stMetric {
+        background: linear-gradient(180deg, rgba(59,130,246,0.08) 0%, rgba(37,99,235,0.03) 100%);
+        border: 1px solid rgba(148,163,184,0.25);
+        border-radius: 12px;
+        padding: 0.6rem 0.8rem;
+    }
+    .section-card {
+        border: 1px solid rgba(148,163,184,0.25);
+        border-radius: 14px;
+        padding: 0.8rem 1rem;
+        background: rgba(15,23,42,0.02);
+        margin-bottom: 0.8rem;
+    }
+    .sidebar-card {
+        border: 1px solid rgba(148,163,184,0.30);
+        border-radius: 12px;
+        padding: 0.7rem 0.8rem;
+        background: rgba(30,41,59,0.04);
+        margin: 0.2rem 0 0.8rem 0;
+    }
+</style>
+""",
+    unsafe_allow_html=True,
+)
+
+PLOTLY_PALETTE = ["#2563EB", "#14B8A6", "#8B5CF6", "#F59E0B", "#EF4444"]
 
 
 @st.cache_data
@@ -50,7 +80,7 @@ def load_kapt_base(path: str) -> pd.DataFrame:
 
 
 with st.sidebar:
-    st.header("1. 단지 입력 (최종 로직)")
+    st.markdown('<div class="sidebar-card"><b>1. 단지 입력 (최종 로직)</b><br><span style="font-size:0.86rem;">기본 위험 변수 입력</span></div>', unsafe_allow_html=True)
     base_path = Path(__file__).resolve().parent / "data" / "kapt_base_20260501.csv"
     selected_complex: pd.Series | None = None
 
@@ -98,15 +128,14 @@ with st.sidebar:
     )
     st.caption("준공연도는 인프라 노후도 변수로 사용됩니다.")
 
-    st.divider()
-    st.header("2. 보험료 할인·할증 팩터 (PHASE 3)")
-    st.markdown("해당 시 체크 (문서의 AI 실시간 갱신 팩터 예시)")
+    st.markdown('<div class="sidebar-card"><b>2. 보험료 할인·할증 팩터 (PHASE 3)</b><br><span style="font-size:0.86rem;">해당 시 체크 (문서의 AI 실시간 갱신 팩터 예시)</span></div>', unsafe_allow_html=True)
     f_kisa100 = st.checkbox("KISA 인증 기기 비율 100%에 근접", value=False)
     f_infra_improved = st.checkbox("인프라 노후도 개선 조치(교체·리모델링) 완료", value=False)
     f_mssp = st.checkbox("보안 전문 업체 관리 계약", value=False)
     f_past = st.checkbox("과거 단지 단위 사고 이력(중대)", value=False)
     f_iot = st.checkbox("세대당 IoT 기기 50대 이상 다수", value=False)
 
+    st.markdown('<div class="sidebar-card"><b>3. 시뮬레이션 설정</b><br><span style="font-size:0.86rem;">반복 횟수와 목표 손해율 설정</span></div>', unsafe_allow_html=True)
     n_mc = st.number_input("Monte Carlo 반복 수", min_value=2000, max_value=50000, value=10000, step=1000)
     target_lr = st.slider("목표 손해율", min_value=0.35, max_value=0.85, value=0.60)
 
@@ -179,6 +208,7 @@ else:
 tab_a, tab_b, tab_c = st.tabs(["취약점·SHAP", "ALE·보험료(MC)", "등급·인수 가이드"])
 
 with tab_a:
+    st.markdown('<div class="section-card">입력 변수별 기여도와 중요도를 한 눈에 확인합니다.</div>', unsafe_allow_html=True)
     c1, c2 = st.columns((1, 1))
     with c1:
         st.subheader("변수별 원시 기여(점수화 전)")
@@ -194,18 +224,23 @@ with tab_a:
             y=list(res["shap_percent"].keys()),
             orientation="h",
             labels={"x": "비중 (%)", "y": ""},
+            color_discrete_sequence=PLOTLY_PALETTE,
         )
+        fig_shap.update_traces(marker_color=PLOTLY_PALETTE[0])
         fig_shap.update_layout(height=360, margin=dict(l=10, r=10, t=30, b=10))
         st.plotly_chart(fig_shap, width="stretch")
 
 with tab_b:
+    st.markdown('<div class="section-card">Monte Carlo 결과로 손실 분포와 순보험료를 확인합니다.</div>', unsafe_allow_html=True)
     st.subheader("연간 손실 분포 (Monte Carlo)")
     s = mc["series"]
     fig_hist = px.histogram(
         s / 1_000_000,
         nbins=60,
         labels={"value": "연간 손실 (백만원)"},
+        color_discrete_sequence=PLOTLY_PALETTE,
     )
+    fig_hist.update_traces(marker_color=PLOTLY_PALETTE[1], opacity=0.85)
     fig_hist.update_layout(showlegend=False)
     st.plotly_chart(fig_hist, width="stretch")
 
@@ -225,7 +260,13 @@ with tab_b:
     qs = [0.5, 0.75, 0.9, 0.95, 0.99]
     vals = [float(s.quantile(q)) / 1_000_000 for q in qs]
     fig_line = go.Figure(
-        data=go.Scatter(x=[f"P{int(q*100)}" for q in qs], y=vals, mode="lines+markers")
+        data=go.Scatter(
+            x=[f"P{int(q*100)}" for q in qs],
+            y=vals,
+            mode="lines+markers",
+            line=dict(color=PLOTLY_PALETTE[2], width=3),
+            marker=dict(color=PLOTLY_PALETTE[3], size=8),
+        )
     )
     fig_line.update_layout(
         title="손실 분포 퍼센타일 (백만원)",
@@ -236,6 +277,7 @@ with tab_b:
     st.plotly_chart(fig_line, width="stretch")
 
 with tab_c:
+    st.markdown('<div class="section-card">등급은 보험료가 아니라 인수 정책 판단에 사용됩니다.</div>', unsafe_allow_html=True)
     st.markdown(
         """
 | 등급 | 인수 여부 |
